@@ -1,3 +1,4 @@
+import { SubtitleDownloadStatus } from '@renderer/components/add-task/media-selection-dialog'
 import { CopyButton } from '@renderer/components/desktop-kit/copy-button'
 import { ResetIcon, StatusErrorIcon } from '@renderer/components/icons'
 import {
@@ -132,7 +133,7 @@ function ErrorPanel({ task }: { task: DownloadTask }) {
               type="submit"
               disabled={verifying || !/^[0-9a-f]{64}$/i.test(sha256.trim())}
             >
-              {t('panel.downloads.action.retry')}
+              {t('common.retry')}
             </Button>
           </form>
         )}
@@ -145,7 +146,7 @@ function ErrorPanel({ task }: { task: DownloadTask }) {
               onClick={() => void onRetry()}
             >
               <ResetIcon data-icon="inline-start" />
-              {t('panel.downloads.action.retry')}
+              {t('common.retry')}
             </Button>
           </AlertAction>
         )}
@@ -174,6 +175,9 @@ export function OverviewTab({
   const isBt = task.type === TaskType.Bt || task.type === TaskType.Magnet
   return (
     <div className="flex flex-col gap-3">
+      {task.status === TaskStatus.Completed && (
+        <SubtitleDownloadStatus taskId={task.id} />
+      )}
       {task.status === TaskStatus.Error && (
         <ErrorPanel key={task.id} task={task} />
       )}

@@ -18,13 +18,13 @@ export const FLATPAK_BUILDER_TOOLS_COMMIT =
 // tag resolves to is pinned by hand (and cross-checked against the manifest).
 export const ARIA2_SOURCE = Object.freeze({
   url: 'https://github.com/motrixapp/aria2.git',
-  // v1.37.0-motrix.25 — current Motrix aria2 fork release
-  commit: '83add2f972b6797b0a66ca0e3e3470e4618d84e1',
+  // v1.37.0-motrix.27 — current Motrix aria2 fork release
+  commit: 'd11487f133ea41c626f492f0b857895f7ae9a3ff',
 })
 
 const PNPM_SOURCE = Object.freeze({
-  url: 'https://registry.npmjs.org/pnpm/-/pnpm-12.21.0.tgz',
-  sha256: '0791469382b579869c51827759876616bc3eae5296d8fa880bbc3c9c1e8cf6f7',
+  url: 'https://registry.npmjs.org/pnpm/-/pnpm-12.25.1.tgz',
+  sha256: 'afbe1c8fc39c80df66d6ae92fb7454ef4849b51396dbdc0d21fd9c09680d6369',
 })
 
 const RUST_SOURCES = Object.freeze({
@@ -282,7 +282,7 @@ export async function verifyFlatpakPackaging(root = REPO_ROOT) {
       'pnpm_root=/run/build/motrix/flatpak-node/pnpm-cli/lib/node_modules/pnpm'
     ) &&
       motrixCommands.includes('node "$pnpm_root/install.js"') &&
-      motrixCommands.includes('test "$(pnpm --version)" = \'12.21.0\'') &&
+      motrixCommands.includes('test "$(pnpm --version)" = \'12.25.1\'') &&
       motrixBuildOptions.includes(
         '/run/build/motrix/flatpak-node/pnpm-cli/bin'
       ),
@@ -442,7 +442,7 @@ export async function verifyFlatpakPackaging(root = REPO_ROOT) {
     'generated pnpm store must use v11'
   )
   for (const arch of ['x64', 'arm64']) {
-    const filename = `@pnpm__exe.linux-${arch}-12.21.0.tgz`
+    const filename = `@pnpm__exe.linux-${arch}-12.25.1.tgz`
     const source = generatedSources.find(
       (candidate) => candidate?.['dest-filename'] === filename
     )
@@ -528,6 +528,11 @@ export async function verifyFlatpakPackaging(root = REPO_ROOT) {
   const builtinLock = record(JSON.parse(builtinLockText), 'builtin lock')
   const builtinSources = objectSources(motrix).filter(
     (source) => source.dest === 'flatpak-builtins'
+  )
+  invariant(
+    builtinSources.length ===
+      Object.keys(record(builtinLock.plugins, 'plugins')).length * 2,
+    'builtin sources must contain only the locked artifacts and signatures'
   )
   for (const plugin of Object.values(record(builtinLock.plugins, 'plugins'))) {
     const entry = record(plugin, 'builtin plugin')

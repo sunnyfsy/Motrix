@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
+import { SUPPORTED_LOCALE_CODES } from '@shared/constants/locales'
 import { beforeAll, describe, expect, it } from 'vitest'
 
 const MIB = 1024 * 1024
@@ -14,9 +15,14 @@ const TARGETS = [
   // dialog stays lazy and is excluded from Electron. Startup ceilings are unchanged.
   // React Flow 13's compiled call graph adds ~65 KiB (~26 KiB gzip), entirely
   // in lazy chunks. Reserve a further 64 KiB; retain the startup ceiling.
-  { name: 'renderer', initial: 2.75 * MIB, total: 8 * MIB + 128 * 1024 },
+  // 依赖升级（recharts、i18next、react-router、elkjs 等）使懒加载总包增加约 25 KiB，启动体积上限保持不变。
+  // Desktop yt-dlp controls and extraction diagnostics in 26 locales add 43 KiB.
+  // The inline media preview and tool setup guidance share the existing budgets across 26 locales.
+  // The Swedish catalog adds 149 KiB to each renderer, all loaded on demand.
+  { name: 'renderer', initial: 2.75 * MIB, total: 8 * MIB + 400 * 1024 },
   // The lazy DSM storage recovery page and its localized controls add 9 KiB.
-  { name: 'renderer.web', initial: 2.75 * MIB, total: 8 * MIB + 172 * 1024 },
+  // Server shares the picker and format settings (8.67 MB total); retain the startup ceiling.
+  { name: 'renderer.web', initial: 2.75 * MIB, total: 8 * MIB + 440 * 1024 },
   // The shared operation runtime brings total server JS to ~5.01 MiB.
   { name: 'server', initial: 2 * MIB, total: 5.25 * MIB },
 ]
@@ -71,7 +77,9 @@ describe('production bundle loading and size contracts', () => {
         ['main', 'server', 'renderer', 'renderer.web'].includes(target.name)
       ) {
         expect(result.initialLocales).toEqual(['en-US', 'zh-CN'])
-        expect(result.bundledLocales).toHaveLength(26)
+        expect(result.bundledLocales).toEqual(
+          [...SUPPORTED_LOCALE_CODES].sort()
+        )
       }
       if (target.name.startsWith('renderer')) {
         expect(result.initialElk).toBe(false)

@@ -15,12 +15,16 @@ import {
   EngineState,
 } from '@shared/types/engine'
 import { NotificationKinds } from '@shared/types/notification'
+import { createMockSettingsManager as createBaseSettingsManager } from '@test-utils/core-mocks'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EventBus } from '../events/event-bus'
 import type { SettingsManager } from '../settings/settings-manager'
 import type { Aria2Adapter } from './aria2/aria2-adapter'
 import type { Aria2ConfigBuilder } from './aria2/aria2-config-builder'
-import type { Aria2ProcessManager } from './aria2/aria2-process-manager'
+import {
+  Aria2ProbeError,
+  type Aria2ProcessManager,
+} from './aria2/aria2-process-manager'
 import type { Aria2RpcClient } from './aria2/aria2-rpc-client'
 import type { Aria2TrustStore } from './aria2/aria2-trust-store'
 import { DIRECT_RESOURCE_METADATA_PROFILE } from './engine-adapter'
@@ -60,46 +64,31 @@ const FEATURE_REPORT: EngineFeatureReport = {
 }
 
 function createMockSettingsManager(): SettingsManager {
-  return {
-    getEngine: vi.fn(() => ({
-      rpcPort: 16800,
-      rpcSecret: 'test-secret',
-      dhtEnabled: true,
-      listenPort: 6881,
-      dhtListenPort: 6881,
-      performanceProfile: 'auto',
-      maxConcurrentDownloads: 5,
-      maxConnectionPerServer: 64,
-      split: 16,
-      minSplitSize: 4194304,
-      userAgent: 'Motrix/2.0',
-      sessionSaveInterval: 60,
-      fileAllocation: 'none',
-      diskCache: 33554432,
-      sqlite3Persistence: true,
-      sqlite3DbPath: '',
-      sqlite3HistoryLimit: -1,
-    })),
-    getApp: vi.fn(() => ({
-      defaultSaveDir: '/Users/test/Downloads',
-    })),
-    getProxy: vi.fn(() => ({
-      enabled: false,
-      protocol: 'http',
-      host: '',
-      port: 8080,
-      user: '',
-      password: '',
-      bypass: [],
-      scopes: {
-        download: false,
-        updateApp: false,
-        updateTrackers: false,
-        plugins: false,
+  return createBaseSettingsManager(
+    {
+      engine: {
+        rpcPort: 16800,
+        rpcSecret: 'test-secret',
+        dhtEnabled: true,
+        listenPort: 6881,
+        dhtListenPort: 6881,
+        performanceProfile: 'auto',
+        maxConcurrentDownloads: 5,
+        maxConnectionPerServer: 64,
+        split: 16,
+        minSplitSize: 4194304,
+        userAgent: 'Motrix/2.0',
+        sessionSaveInterval: 60,
+        fileAllocation: 'none',
+        diskCache: 33554432,
+        sqlite3Persistence: true,
+        sqlite3DbPath: '',
+        sqlite3HistoryLimit: -1,
       },
-    })),
-    update: vi.fn().mockResolvedValue(undefined),
-  } as unknown as SettingsManager
+      app: { defaultSaveDir: '/Users/test/Downloads' },
+    },
+    { update: vi.fn().mockResolvedValue(undefined) }
+  )
 }
 
 function createMockProcessManager(): Aria2ProcessManager {
@@ -929,12 +918,16 @@ describe('EngineSupervisor', () => {
   describe('start — probe failure', () => {
     it('transitions to Failed when probe rejects', async () => {
       vi.mocked(processManager.probe).mockRejectedValue(
-        new Error('Binary not found')
+        new Aria2ProbeError('ENOENT', 'Binary not found')
       )
 
       await supervisor.start('/bad/path')
 
       expect(supervisor.getState()).toBe(EngineState.Failed)
+      expect(supervisor.getStatus().failure).toMatchObject({
+        probeCode: 'ENOENT',
+        technicalMessage: 'Binary not found',
+      })
     })
   })
 
